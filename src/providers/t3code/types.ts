@@ -56,6 +56,10 @@ export interface T3ServerProviderEntry {
   supportedRuntimeModes?: T3RuntimeMode[];
   showInteractionModeToggle?: boolean;
   optionDescriptors?: T3OptionDescriptor[];
+  workspaceSnapshots?: Array<{
+    cwd?: string;
+    optionDescriptors?: T3OptionDescriptor[];
+  }>;
   models: T3ServerModelEntry[];
 }
 

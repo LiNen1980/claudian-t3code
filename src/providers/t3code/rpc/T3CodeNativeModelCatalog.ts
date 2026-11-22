@@ -16,20 +16,17 @@ export interface T3CodeNativeModelCatalogResult {
   thinkingOptionIdByModel: Record<string, string>;
 }
 
-const REASONING_OPTION_IDS = new Set([
-  'reasoningEffort',
-  'reasoning_effort',
-  'effort',
-  'thinkingEffort',
-  'thinking_effort',
-]);
+const REASONING_OPTION_ID_PATTERN = /effort|reasoning|thought|variant/i;
 
 function findReasoningDescriptor(
   model: T3ServerModelEntry,
   provider: T3ServerProviderEntry,
 ): T3OptionDescriptor | null {
+  const workspaceDescriptors = (provider.workspaceSnapshots ?? [])
+    .flatMap(snapshot => snapshot.optionDescriptors ?? []);
   const candidates = [
     ...(model.capabilities?.optionDescriptors ?? []),
+    ...workspaceDescriptors,
     ...(provider.optionDescriptors ?? []),
   ];
 
@@ -37,7 +34,7 @@ function findReasoningDescriptor(
     if (descriptor.type !== 'select' || !Array.isArray(descriptor.options) || descriptor.options.length === 0) {
       continue;
     }
-    if (descriptor.role === 'reasoning' || REASONING_OPTION_IDS.has(descriptor.id)) {
+    if (descriptor.role === 'reasoning' || REASONING_OPTION_ID_PATTERN.test(descriptor.id)) {
       return descriptor;
     }
   }

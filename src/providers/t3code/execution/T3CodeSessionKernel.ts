@@ -213,6 +213,18 @@ export class T3CodeSessionKernel {
         return;
       }
 
+      // In YOLO / full-access mode, auto-approve any residual approval prompts without blocking the user.
+      if (params.runtimeMode === 'full-access' && turnItem.type === 'approval_request') {
+        void this.serverService.dispatchCommand(params.connection, {
+          type: 'runtime-request.respond',
+          commandId: crypto.randomUUID(),
+          threadId,
+          requestId,
+          decision: 'accept',
+        }).catch(() => {});
+        return;
+      }
+
       const pending = this.interactions.begin(requestId, params.signal);
       if (!pending || pending.signal.aborted) {
         return;

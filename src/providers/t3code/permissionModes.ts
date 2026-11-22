@@ -25,8 +25,8 @@ export const T3CODE_PERMISSION_MODE_OPTIONS: readonly ProviderPermissionModeOpti
   },
   {
     value: 'yolo',
-    label: 'Full Access',
-    description: 'Allow T3 Code to run with full access without approval prompts',
+    label: 'YOLO',
+    description: 'Allow T3 Code to run with full access and auto-approve all prompts',
     bypassesApprovals: true,
   },
 ]);
