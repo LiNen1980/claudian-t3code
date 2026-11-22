@@ -22,6 +22,7 @@ import {
 } from '../models';
 import { toT3InteractionMode, toT3RuntimeMode } from '../permissionModes';
 import { T3CodeAuthError, T3CodeConnectionError } from '../rpc/T3CodeAuth';
+import { isLocalT3ServerUrl } from '../rpc/T3CodeLocalLauncher';
 import type { T3CodeServerService } from '../rpc/T3CodeServerService';
 import { getT3CodeConnectionFromConfig } from '../runtime/T3CodeModels';
 import type { T3CodeProviderState, T3ModelSelection } from '../types';
@@ -80,6 +81,7 @@ export class T3CodeExecutionSession implements ProviderExecutionSession {
 
   private readonly host: ProviderRuntimeHost;
   private readonly config: ProviderSessionConfig;
+  private readonly serverService: T3CodeServerService;
   private readonly kernel: T3CodeSessionKernel;
   private readonly snapshotState: SessionSnapshotState;
 
@@ -95,6 +97,7 @@ export class T3CodeExecutionSession implements ProviderExecutionSession {
   ) {
     this.host = host;
     this.config = config;
+    this.serverService = serverService;
 
     const seedState = readProviderState(config.resumeSeed?.providerState);
     const initialThreadId = config.resumeSeed?.providerSessionId ?? seedState.threadId ?? null;
@@ -222,7 +225,11 @@ export class T3CodeExecutionSession implements ProviderExecutionSession {
     signal: AbortSignal,
   ): Promise<void> {
     try {
+      const t3Settings = decodeT3CodeConfig(this.host.config);
       const connection = getT3CodeConnectionFromConfig(this.host.config);
+      if (t3Settings.autoStartLocalServer && isLocalT3ServerUrl(connection.serverUrl)) {
+        await this.serverService.ensureLocalServerStarted(connection.serverUrl, signal);
+      }
       const modelSelection = this.resolveModelSelection(request);
       const permissionMode = request.configuration.permissionMode ?? this.host.selection.permissionMode;
       const runtimeMode = request.toolPolicy.kind === 'passive'

@@ -1,6 +1,7 @@
 import { Notice } from 'obsidian';
 
 import { AccessibleSetting } from '@/shared/settings/AccessibleSetting';
+import { bindCommittedControl } from '@/shared/settings/CommittedControl';
 
 import type { ProviderModelCatalog } from '../../../core/providers/models/ProviderModelCatalog';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
@@ -129,6 +130,21 @@ export function createT3CodeSettingsTabRenderer(deps: {
               new Notice(error instanceof Error ? error.message : String(error));
             }
           });
+        });
+
+      new AccessibleSetting(container)
+        .setName(t('settings.t3code.autoStartName'))
+        .setDesc(t('settings.t3code.autoStartDesc'))
+        .addToggle((toggle) => {
+          bindCommittedControl(
+            toggle,
+            () => getT3CodeProviderSettings(settingsBag).autoStartLocalServer,
+            async (value) => {
+              await context.plugin.mutateSettings((settings) => {
+                updateT3CodeProviderSettings(settings, { autoStartLocalServer: value });
+              });
+            },
+          );
         });
 
       let pairingTextInput: HTMLInputElement | null = null;

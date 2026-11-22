@@ -22,6 +22,13 @@ class FakeT3Backend {
   createFetcher(): typeof fetch {
     return (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      if (url.endsWith('/.well-known/t3/environment')) {
+        return new Response(JSON.stringify({
+          environmentId: 'env-1',
+          label: 'Fake Local T3',
+          orchestrationProtocolVersion: 2,
+        }), { status: 200 });
+      }
       if (url.endsWith('/api/orchestration/shell')) {
         return new Response(JSON.stringify({
           projects: this.projects,

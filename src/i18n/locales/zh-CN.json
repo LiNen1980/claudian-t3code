@@ -1207,7 +1207,9 @@
       "testConnectionButton": "测试连接",
       "testConnectionSuccess": "已连接到 T3 Code 服务端。",
       "modelsHeading": "模型",
-      "emptyModels": "尚未加载 T3 Code 模型。请先完成配对，然后点击发现模型。"
+      "emptyModels": "尚未加载 T3 Code 模型。请先完成配对，然后点击发现模型。",
+      "autoStartName": "自动拉起本机 T3 Code",
+      "autoStartDesc": "打开 Obsidian 或发送消息时，若本机 T3 Code 未运行则在后台自动启动（仅对本机地址生效）。"
     }
   }
 }

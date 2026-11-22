@@ -5,6 +5,7 @@ import type {
   ProviderWorkspaceServices,
 } from '../../../core/providers/types';
 import { T3CodeExecutionSession } from '../execution/T3CodeExecutionSession';
+import { isLocalT3ServerUrl } from '../rpc/T3CodeLocalLauncher';
 import { T3CodeServerService } from '../rpc/T3CodeServerService';
 import { createT3CodeModels } from '../runtime/T3CodeModels';
 import { getT3CodeProviderSettings } from '../settings';
@@ -20,6 +21,20 @@ export async function createT3CodeWorkspaceServices(
   const runtimeHost = plugin.getRuntimeHost('t3code');
   const serverService = new T3CodeServerService();
   const modelCatalog = createT3CodeModels(runtimeHost, serverService);
+
+  const maybeAutoStartLocalServer = async (): Promise<void> => {
+    const settings = getT3CodeProviderSettings(plugin.settings);
+    if (!settings.enabled || !settings.autoStartLocalServer || !isLocalT3ServerUrl(settings.serverUrl)) {
+      return;
+    }
+    try {
+      await serverService.ensureLocalServerStarted(settings.serverUrl);
+    } catch {
+      // Best-effort background launch on startup; execution surfaces any connection errors.
+    }
+  };
+
+  void maybeAutoStartLocalServer();
 
   const unregisterSessionHook = plugin.executionLifecycleRegistry.registerTransitionHook('t3code', {
     preserveSessions: session => (
@@ -40,6 +55,7 @@ export async function createT3CodeWorkspaceServices(
   return {
     modelCatalog,
     serverService,
+    startRuntime: maybeAutoStartLocalServer,
     settingsTabRenderer: createT3CodeSettingsTabRenderer({
       modelCatalog,
       serverService,

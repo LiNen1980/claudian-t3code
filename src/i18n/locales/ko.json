@@ -1207,7 +1207,9 @@
       "testConnectionButton": "Test connection",
       "testConnectionSuccess": "Connected to T3 Code server.",
       "modelsHeading": "Models",
-      "emptyModels": "No T3 Code models loaded yet. Pair with your T3 Code server and click Discover."
+      "emptyModels": "No T3 Code models loaded yet. Pair with your T3 Code server and click Discover.",
+      "autoStartName": "Auto-start local T3 Code",
+      "autoStartDesc": "Automatically launch the local T3 Code app in the background when Obsidian starts or before sending a message (localhost only)."
     }
   }
 }

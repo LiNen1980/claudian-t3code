@@ -15,6 +15,10 @@ import {
 } from './T3CodeAuth';
 import { T3CodeHTTPClient } from './T3CodeHTTPClient';
 import {
+  ensureLocalT3ServerRunning,
+  isLocalT3ServerUrl,
+} from './T3CodeLocalLauncher';
+import {
   parseT3ServerModelCatalog,
   type T3CodeNativeModelCatalogResult,
 } from './T3CodeNativeModelCatalog';
@@ -33,17 +37,48 @@ function normalizeWorkspacePath(workspacePath: string): string {
 export interface T3CodeServerServiceDeps {
   fetcher?: T3FetchLike;
   createSocket?: T3WebSocketFactory;
+  launchLocalApp?: () => boolean;
 }
 
 export class T3CodeServerService {
   readonly httpClient: T3CodeHTTPClient;
   readonly wsClient: T3CodeWSClient;
+  private readonly fetcher?: T3FetchLike;
+  private readonly launchLocalApp?: () => boolean;
   private readonly projectIdCache = new Map<string, string>();
   private readonly projectInFlight = new Map<string, Promise<string>>();
+  private readonly localStartInFlight = new Map<string, Promise<boolean>>();
 
   constructor(deps: T3CodeServerServiceDeps = {}) {
+    this.fetcher = deps.fetcher;
+    this.launchLocalApp = deps.launchLocalApp;
     this.httpClient = new T3CodeHTTPClient(deps.fetcher);
     this.wsClient = new T3CodeWSClient(this.httpClient, deps.createSocket);
+  }
+
+  async ensureLocalServerStarted(serverUrl: string, signal?: AbortSignal): Promise<boolean> {
+    if (!isLocalT3ServerUrl(serverUrl)) {
+      return false;
+    }
+
+    const origin = normalizeT3ServerOrigin(serverUrl);
+    const existing = this.localStartInFlight.get(origin);
+    if (existing) {
+      return existing;
+    }
+
+    const work = ensureLocalT3ServerRunning(origin, {
+      fetcher: this.fetcher,
+      launchApp: this.launchLocalApp,
+      signal,
+    }).finally(() => {
+      if (this.localStartInFlight.get(origin) === work) {
+        this.localStartInFlight.delete(origin);
+      }
+    });
+
+    this.localStartInFlight.set(origin, work);
+    return work;
   }
 
   async verifyConnection(config: T3CodeConnectionConfig, signal?: AbortSignal): Promise<void> {

@@ -4,7 +4,7 @@ export const T3CODE_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Obje
   providerId: 't3code',
   supportsResponseThroughput: false,
   supportsNativeHistory: true,
-  startsSharedRuntimeOnTabPresence: false,
+  startsSharedRuntimeOnTabPresence: true,
   supportsEphemeralSessions: true,
   supportsRewind: false,
   supportsFork: false,

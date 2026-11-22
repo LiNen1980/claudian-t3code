@@ -13,6 +13,7 @@ export const DEFAULT_T3CODE_SERVER_URL = 'http://127.0.0.1:3773';
 
 interface PersistedT3CodeProviderSettings {
   accessToken: string;
+  autoStartLocalServer: boolean;
   cliPath: string;
   enabled: boolean;
   environmentHash: string;
@@ -33,6 +34,7 @@ export interface T3CodeProviderSettings extends PersistedT3CodeProviderSettings 
 
 export const DEFAULT_T3CODE_PROVIDER_SETTINGS: Readonly<PersistedT3CodeProviderSettings> = Object.freeze({
   accessToken: '',
+  autoStartLocalServer: true,
   cliPath: '',
   enabled: false,
   environmentHash: '',
@@ -142,6 +144,10 @@ export function decodeT3CodeConfig(
 
   return {
     accessToken: readStoredString(config.accessToken, DEFAULT_T3CODE_PROVIDER_SETTINGS.accessToken).trim(),
+    autoStartLocalServer: readStoredBoolean(
+      config.autoStartLocalServer,
+      DEFAULT_T3CODE_PROVIDER_SETTINGS.autoStartLocalServer,
+    ),
     cliPath: readStoredString(config.cliPath, DEFAULT_T3CODE_PROVIDER_SETTINGS.cliPath),
     discoveredModels,
     enabled: readStoredBoolean(config.enabled, DEFAULT_T3CODE_PROVIDER_SETTINGS.enabled),
@@ -230,6 +236,7 @@ export function updateT3CodeConfig(
 
   Object.assign(config, {
     accessToken: next.accessToken,
+    autoStartLocalServer: next.autoStartLocalServer,
     cliPath: next.cliPath,
     discoveredModels: next.discoveredModels,
     enabled: next.enabled,

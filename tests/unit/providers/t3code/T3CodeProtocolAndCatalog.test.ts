@@ -9,6 +9,10 @@ import {
   normalizeT3ServerOrigin,
   parseT3PairingInput,
 } from '@/providers/t3code/rpc/T3CodeAuth';
+import {
+  ensureLocalT3ServerRunning,
+  isLocalT3ServerUrl,
+} from '@/providers/t3code/rpc/T3CodeLocalLauncher';
 import { parseT3ServerModelCatalog } from '@/providers/t3code/rpc/T3CodeNativeModelCatalog';
 import {
   decodeEffectRpcFrames,
@@ -75,6 +79,41 @@ describe('T3CodeAuth', () => {
     expect(result.label).toBe('Local Mac');
     expect(result.serverUrl).toBe('http://127.0.0.1:3773');
     expect(result.tokenExpiresAt).toBeGreaterThan(Date.now());
+  });
+
+  it('auto-launches local T3 Code only for localhost when unreachable and skips remote origins', async () => {
+    expect(isLocalT3ServerUrl('http://127.0.0.1:3773')).toBe(true);
+    expect(isLocalT3ServerUrl('https://remote.example.com')).toBe(false);
+
+    let probeCount = 0;
+    const launchApp = vi.fn(() => true);
+    const fetcher = vi.fn(async () => {
+      probeCount++;
+      if (probeCount === 1) {
+        throw new Error('ECONNREFUSED');
+      }
+      return new Response(JSON.stringify({
+        environmentId: 'env-local',
+        label: 'Local Mac',
+        orchestrationProtocolVersion: 2,
+      }), { status: 200 });
+    });
+
+    const ready = await ensureLocalT3ServerRunning('http://127.0.0.1:3773', {
+      fetcher: fetcher as unknown as typeof fetch,
+      launchApp,
+      waitTimeoutMs: 2_000,
+    });
+    expect(ready).toBe(true);
+    expect(launchApp).toHaveBeenCalledTimes(1);
+
+    const remoteLaunch = vi.fn(() => true);
+    const remoteReady = await ensureLocalT3ServerRunning('https://remote.example.com', {
+      fetcher: fetcher as unknown as typeof fetch,
+      launchApp: remoteLaunch,
+    });
+    expect(remoteReady).toBe(false);
+    expect(remoteLaunch).not.toHaveBeenCalled();
   });
 });
 
