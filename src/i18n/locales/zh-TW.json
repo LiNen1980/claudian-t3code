@@ -1189,6 +1189,25 @@
         "desc": "選填進階覆寫。留空時會盡可能從 WSL 工作區路徑推斷發行版，否則使用預設的 WSL 發行版。"
       },
       "wslWindowsPath": "WSL 模式需要 Linux 指令或 Linux 絕對路徑，而非 Windows 可執行檔路徑。"
+    },
+    "t3code": {
+      "enableDesc": "連線至本機或已配對的 T3 Code 伺服器，在同一對話中自由切換其下所有已設定的供應商與模型。",
+      "connectionHeading": "T3 Code 伺服器",
+      "connectionStatusName": "連線狀態",
+      "statusUnpaired": "尚未配對。請在下方貼上來自 T3 Code 設定 -> 連線 的配對連結。",
+      "statusExpired": "配對憑證已過期。請重新貼上新的 T3 Code 配對連結以恢復連線。",
+      "statusPaired": "已配對：{url}",
+      "serverUrlName": "伺服器位址",
+      "serverUrlDesc": "T3 Code 伺服器位址（預設：http://127.0.0.1:3773）。",
+      "pairingName": "配對裝置",
+      "pairingDesc": "直接貼上 T3 Code 設定 -> 連線 產生的一次性配對連結或配對碼。",
+      "pairingPlaceholder": "http://127.0.0.1:3773/pair#token=...",
+      "pairButton": "配對",
+      "pairSuccess": "已成功配對 T3 Code（{label}）。",
+      "testConnectionButton": "測試連線",
+      "testConnectionSuccess": "已連線至 T3 Code 伺服器。",
+      "modelsHeading": "模型",
+      "emptyModels": "尚未載入 T3 Code 模型。請先完成配對，然後點擊探索模型。"
     }
   }
 }

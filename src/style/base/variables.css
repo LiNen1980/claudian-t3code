@@ -27,6 +27,8 @@ body {
   --claudian-brand-grok-rgb: 255, 255, 255;
   --claudian-brand-deepseek: #4D6BFE;
   --claudian-brand-antigravity: #3186FF;
+  --claudian-brand-t3code: #A855F7;
+  --claudian-brand-t3code-rgb: 168, 85, 247;
   --claudian-error: #dc3545;
 
   /* Shared side-chat accent. */
@@ -125,4 +127,14 @@ body.theme-light .claudian-inline-menu-layer {
   --claudian-brand: var(--claudian-brand-neutral);
   --claudian-brand-rgb: var(--claudian-brand-neutral-rgb);
   --claudian-provider-logo: var(--claudian-brand-deepseek);
+}
+
+.claudian-container[data-provider="t3code"],
+.claudian-inline-input-container[data-provider="t3code"],
+.claudian-inline-menu-layer[data-provider="t3code"],
+.claudian-model-provider-tab[data-provider="t3code"],
+.claudian-settings-provider-tab[data-provider="t3code"] {
+  --claudian-brand: var(--claudian-brand-t3code);
+  --claudian-brand-rgb: var(--claudian-brand-t3code-rgb);
+  --claudian-provider-logo: var(--claudian-brand-t3code);
 }

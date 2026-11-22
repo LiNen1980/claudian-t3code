@@ -20,6 +20,7 @@ describe('built-in ProviderModule catalog', () => {
       'grok',
       'opencode',
       'pi',
+      't3code',
     ]);
     for (const module of BUILT_IN_PROVIDER_MODULES) {
       expect(module.workspace.initialize).toEqual(expect.any(Function));
@@ -64,6 +65,7 @@ describe('built-in ProviderModule catalog', () => {
       opencode: false,
       pi: false,
       deepseek: false,
+      t3code: false,
     };
 
     for (const module of BUILT_IN_PROVIDER_MODULES) {

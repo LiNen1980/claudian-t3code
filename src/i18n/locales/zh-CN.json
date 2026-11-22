@@ -1189,6 +1189,25 @@
         "desc": "可选的高级覆盖项。留空时会优先从 WSL 工作区路径推断发行版，否则使用默认 WSL 发行版。"
       },
       "wslWindowsPath": "WSL 模式需要 Linux 命令或 Linux 绝对路径，而不是 Windows 可执行文件路径。"
+    },
+    "t3code": {
+      "enableDesc": "连接本机或已配对的 T3 Code 服务端，在同一对话内自由切换其下所有已配置的供应商与模型。",
+      "connectionHeading": "T3 Code 服务端",
+      "connectionStatusName": "连接状态",
+      "statusUnpaired": "尚未配对。请在下方粘贴来自 T3 Code 设置 -> 连接 的配对链接。",
+      "statusExpired": "配对凭证已过期。请重新粘贴新的 T3 Code 配对链接以恢复连接。",
+      "statusPaired": "已配对：{url}",
+      "serverUrlName": "服务端地址",
+      "serverUrlDesc": "T3 Code 服务端地址（默认：http://127.0.0.1:3773）。",
+      "pairingName": "配对设备",
+      "pairingDesc": "直接粘贴 T3 Code 设置 -> 连接 生成的一次性配对链接或配对码。",
+      "pairingPlaceholder": "http://127.0.0.1:3773/pair#token=...",
+      "pairButton": "配对",
+      "pairSuccess": "已成功配对 T3 Code（{label}）。",
+      "testConnectionButton": "测试连接",
+      "testConnectionSuccess": "已连接到 T3 Code 服务端。",
+      "modelsHeading": "模型",
+      "emptyModels": "尚未加载 T3 Code 模型。请先完成配对，然后点击发现模型。"
     }
   }
 }

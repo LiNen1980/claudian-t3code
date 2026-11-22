@@ -1,4 +1,45 @@
-# Claudian
+# Claudian (T3 Code Edition)
+
+> **Credits / 致谢**
+>
+> This repository is a fork of [YishenTu/claudian](https://github.com/YishenTu/claudian) by [Yishen Tu](https://github.com/YishenTu), licensed under the [MIT License](LICENSE). All core Obsidian UI, Markdown/LaTeX rendering, inline editing, and provider architecture belong to the upstream Claudian project. This fork only adds an isolated `t3code` provider adapter (`src/providers/t3code/`) so you can connect Claudian to a local [T3 Code](https://t3.codes) server and switch across all T3-configured providers/models within the same conversation.
+>
+> 本项目基于 [Yishen Tu](https://github.com/YishenTu) 开发的 [Claudian](https://github.com/YishenTu/claudian)（MIT 协议）进行 Fork，前端界面、Markdown/LaTeX 渲染、内联编辑与多供应商架构均来自上游原项目，本仓库仅在其基础上新增了独立的 `t3code` 供应商适配。如有 T3 Code 接入相关问题，请直接在本仓库提 Issue，不要打扰上游作者。
+
+## Quick Install / 快速安装
+
+### Prerequisites / 前置条件
+1. Install and run **T3 Code** locally (and configure your desired providers/models in T3 Code).
+2. No need to install the original Claudian separately — the release artifacts here are a complete standalone Obsidian plugin with T3 Code support built in.
+
+### Option 1: Install via Obsidian BRAT (Recommended / 推荐)
+1. Install the **BRAT** community plugin in Obsidian.
+2. Open BRAT settings -> **Add Beta plugin** -> enter `https://github.com/LiNen1980/claudian-t3code`.
+3. Enable **Claudian (T3 Code)** in Obsidian's Community Plugins settings.
+
+### Option 2: Manual Install from GitHub Releases / 手动下载安装
+1. Download `main.js`, `manifest.json`, and `styles.css` from the latest [GitHub Release](https://github.com/LiNen1980/claudian-t3code/releases/latest).
+2. Copy all three files into `<YourVault>/.obsidian/plugins/realclaudian/`.
+3. Reload Obsidian and enable **Claudian (T3 Code)** in Community Plugins.
+
+### Option 3: Let an AI Agent Install It for You / 让 AI 一键帮你装
+Copy the prompt below to your AI coding assistant (Cursor, Claude Code, Antigravity, etc.):
+
+> Please install the `LiNen1980/claudian-t3code` Obsidian plugin for me:
+> 1. Ask me for my Obsidian vault path (or locate it on this machine).
+> 2. Download `main.js`, `manifest.json`, and `styles.css` from the latest GitHub Release of `https://github.com/LiNen1980/claudian-t3code` and copy them to `<vault>/.obsidian/plugins/realclaudian/`.
+> 3. Check whether `http://127.0.0.1:3773/.well-known/t3/environment` is reachable to confirm my local T3 Code server is running.
+> 4. Once done, tell me to reload Obsidian, enable **Claudian (T3 Code)**, open its settings -> **T3 Code** tab, paste a pairing link from T3 Code (`Settings -> Connections`), click **Pair**, and select my models.
+
+## Pairing with T3 Code / 配对与使用
+1. Open Obsidian Settings -> **Claudian (T3 Code)** -> switch to the **T3 Code** tab and enable it.
+2. In T3 Code, go to **Settings -> Connections** and copy a one-time pairing link.
+3. Paste the pairing link into **Pair device** in Claudian settings and click **Pair** — models configured in T3 Code will be discovered automatically.
+4. Select the models you want in the chat model picker. You can switch between any T3-backed providers/models mid-conversation on the same thread.
+
+---
+
+## Upstream Claudian Documentation
 
 <p>
   <a href="https://trendshift.io/repositories/21115?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-21115">

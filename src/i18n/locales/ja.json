@@ -1189,6 +1189,25 @@
         "desc": "任意の詳細設定です。空欄の場合は、可能であれば WSL ワークスペースパスからディストリビューションを推測し、それ以外はデフォルトの WSL ディストリビューションを使用します。"
       },
       "wslWindowsPath": "WSL モードでは Windows 実行ファイルパスではなく、Linux コマンドまたは Linux 絶対パスが必要です。"
+    },
+    "t3code": {
+      "enableDesc": "Connect to a local or paired T3 Code server and switch across its configured providers and models within the same conversation.",
+      "connectionHeading": "T3 Code server",
+      "connectionStatusName": "Connection status",
+      "statusUnpaired": "Not paired. Paste a pairing link from T3 Code Settings -> Connections below.",
+      "statusExpired": "Pairing session expired. Paste a fresh pairing link from T3 Code to reconnect.",
+      "statusPaired": "Paired with {url}.",
+      "serverUrlName": "Server URL",
+      "serverUrlDesc": "Origin of your T3 Code server (default: http://127.0.0.1:3773).",
+      "pairingName": "Pair device",
+      "pairingDesc": "Paste a one-time pairing link or pairing code from T3 Code Settings -> Connections.",
+      "pairingPlaceholder": "http://127.0.0.1:3773/pair#token=...",
+      "pairButton": "Pair",
+      "pairSuccess": "Paired with T3 Code ({label}).",
+      "testConnectionButton": "Test connection",
+      "testConnectionSuccess": "Connected to T3 Code server.",
+      "modelsHeading": "Models",
+      "emptyModels": "No T3 Code models loaded yet. Pair with your T3 Code server and click Discover."
     }
   }
 }

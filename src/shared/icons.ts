@@ -89,6 +89,11 @@ export const GROK_PROVIDER_ICON: ProviderIconSvg = {
   path: 'M3.25 3h4.18l4.8 6.64L17.88 3h3.17l-7.36 8.65L20.44 21h-4.18l-5.16-7.14L5.02 21H1.85l7.79-9.16L3.25 3Zm3.03 1.7 10.85 14.6h1.28L7.56 4.7H6.28Z',
 };
 
+export const T3CODE_PROVIDER_ICON: ProviderIconSvg = {
+  viewBox: '0 0 24 24',
+  path: 'M3 5h10v2.6H9.3V19H6.7V7.6H3V5Zm11.2 0h5.4c1.6 0 2.7.9 2.7 2.3 0 1-.6 1.8-1.6 2.1 1.2.3 1.9 1.2 1.9 2.4 0 1.6-1.3 2.7-3.2 2.7h-5.2v-2.4h4.7c.7 0 1.1-.3 1.1-.9 0-.6-.4-.9-1.1-.9h-3.1V8.6h2.9c.6 0 1-.3 1-.8 0-.5-.4-.8-1-.8h-4.5V5Z',
+};
+
 /** Google's full-colour Antigravity mark; its ids are made unique per rendered copy. */
 export const ANTIGRAVITY_PROVIDER_ICON: ProviderIconSvg = {
   kind: 'composite',

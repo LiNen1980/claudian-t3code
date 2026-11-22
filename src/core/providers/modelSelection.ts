@@ -7,6 +7,7 @@ const PROVIDER_MODEL_SELECTION_PREFIXES: Partial<Record<ProviderId, string>> = {
   grok: 'grok/',
   opencode: 'opencode:',
   pi: 'pi/',
+  t3code: 't3code:',
 };
 
 export interface ProviderModelSelection {
