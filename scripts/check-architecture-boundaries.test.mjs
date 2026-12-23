@@ -264,6 +264,7 @@ const PROVIDER_DOCUMENT_WRAPPERS = new Set([
   'src/providers/pi/env/PiSettingsReconciler.ts',
   'src/providers/pi/runtime/PiCLIResolver.ts',
   'src/providers/pi/settings.ts',
+  'src/providers/t3code/T3CodeModelPolicy.ts',
   'src/providers/t3code/env/T3CodeSettingsReconciler.ts',
   'src/providers/t3code/settings.ts',
 ]);
