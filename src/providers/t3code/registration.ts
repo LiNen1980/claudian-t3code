@@ -50,7 +50,7 @@ export const t3codeProviderRegistration: ProviderModule = {
       const current = getT3CodeProviderSettings(settings);
       return current.visibleModels.some(id => !current.discoveredModels.some(model => model.rawId === id));
     },
-    hostScopedFields: ['serverUrl', 'accessToken', 'tokenExpiresAt', 'environmentId'],
+    hostScopedFields: ['serverUrl', 'accessToken', 'tokenExpiresAt', 'environmentId', 'deviceBound'],
     normalizeStored(target, stored) {
       const storedConfig = getProviderConfig(stored, 't3code');
       const normalized = getT3CodeProviderSettings(stored);

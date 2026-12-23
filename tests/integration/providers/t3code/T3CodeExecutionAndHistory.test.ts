@@ -1,3 +1,5 @@
+import { testDate } from '@test/helpers/testClock';
+
 import type {
   ProviderExecutionEvent,
   ProviderInteractionPort,
@@ -5,8 +7,10 @@ import type {
 import type { ProviderRuntimeHost } from '@/core/providers/ProviderRuntimeHost';
 import { T3CodeExecutionSession } from '@/providers/t3code/execution/T3CodeExecutionSession';
 import { T3CodeConversationHistoryService } from '@/providers/t3code/history/T3CodeConversationHistoryService';
+import { exchangeT3PairingCode } from '@/providers/t3code/rpc/T3CodeAuth';
 import { T3CodeServerService } from '@/providers/t3code/rpc/T3CodeServerService';
 import type { T3WebSocketLike } from '@/providers/t3code/rpc/T3CodeWSClient';
+import { getT3CodeConnectionFromConfig } from '@/providers/t3code/runtime/T3CodeModels';
 
 interface RecordedCommand {
   type: string;
@@ -263,13 +267,39 @@ async function collectEvents(events: AsyncIterable<ProviderExecutionEvent>): Pro
   return collected;
 }
 
+async function verifyProof(
+  proof: string | null,
+  key: CryptoKey,
+  method: string,
+  url: URL,
+  accessToken?: string,
+): Promise<void> {
+  expect(proof).toBeTruthy();
+  const [header, payload, signature] = proof!.split('.');
+  const metadata = JSON.parse(Buffer.from(header, 'base64url').toString()) as Record<string, unknown>;
+  const publicKey = await crypto.subtle.exportKey('jwk', key);
+  expect(metadata).toEqual({
+    typ: 'dpop+jwt',
+    alg: 'ES256',
+    jwk: { kty: publicKey.kty, crv: publicKey.crv, x: publicKey.x, y: publicKey.y },
+  });
+  expect(await crypto.subtle.verify(
+    { name: 'ECDSA', hash: 'SHA-256' },
+    key,
+    Uint8Array.from(Buffer.from(signature, 'base64url')),
+    new TextEncoder().encode(`${header}.${payload}`),
+  )).toBe(true);
+  const claims = JSON.parse(Buffer.from(payload, 'base64url').toString()) as Record<string, unknown>;
+  expect(claims.htm).toBe(method);
+  expect(claims.htu).toBe(`${url.origin}${url.pathname}`);
+  expect(claims.ath).toBe(accessToken ? Buffer.from(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(accessToken)),
+  ).toString('base64url') : undefined);
+}
+
 describe('T3CodeExecutionSession & History integration', () => {
-  it('maps Vault to Project, streams deltas, switches models mid-session on the same thread, and hydrates history', async () => {
+  it.each([false, true])('resumes the same thread, switches models, and restores history (renewable: %s)', async (renewable) => {
     const backend = new FakeT3Backend();
-    const serverService = new T3CodeServerService({
-      fetcher: backend.createFetcher(),
-      createSocket: backend.createSocketFactory(),
-    });
     const hostConfig: Record<string, unknown> = {
       enabled: true,
       serverUrl: 'http://127.0.0.1:3773',
@@ -279,6 +309,70 @@ describe('T3CodeExecutionSession & History integration', () => {
       visibleModels: ['antigravity/gemini-2.5-pro', 'opencode/deepseek-chat'],
       thinkingOptionIdByModel: { 'antigravity/gemini-2.5-pro': 'reasoningEffort' },
     };
+
+    const readConnection = () => getT3CodeConnectionFromConfig(hostConfig);
+    const http = backend.createFetcher();
+    const socket = backend.createSocketFactory();
+    const key = renewable
+      ? await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify'])
+      : undefined;
+    let renewals = 0;
+    const exchanges: URLSearchParams[] = [];
+    const socketUrls: string[] = [];
+    const fetcher: typeof fetch = async (input, init) => {
+      const url = new URL(String(input));
+      if (!key) return http(input, init);
+      if (url.pathname === '/.well-known/t3/environment') {
+        return Response.json({
+          environmentId: 'env-1',
+          label: 'Fake Local T3',
+          orchestrationProtocolVersion: 2,
+          capabilities: { accessTokenRenewal: true },
+        });
+      }
+      const headers = new Headers(init?.headers);
+      if (url.pathname === '/oauth/token') {
+        await verifyProof(headers.get('DPoP'), key.publicKey, 'POST', url);
+        const form = new URLSearchParams(String(init?.body));
+        exchanges.push(form);
+        if (form.get('subject_token') === 'pair-code') {
+          return Response.json({ token_type: 'DPoP', access_token: 'device-token', expires_in: 3600 });
+        }
+        renewals++;
+        return Response.json({ token_type: 'DPoP', access_token: 'renewed-token', expires_in: 3600 });
+      }
+      const token = renewals ? 'renewed-token' : 'device-token';
+      expect(headers.get('Authorization')).toBe(`DPoP ${token}`);
+      await verifyProof(headers.get('DPoP'), key.publicKey, init?.method ?? 'GET', url, token);
+      if (url.pathname === '/api/auth/websocket-ticket/rpc') {
+        return Response.json({ ticket: 'proof-bound-ticket' });
+      }
+      return http(input, init);
+    };
+    if (key) {
+      const paired = await exchangeT3PairingCode('pair-code', {
+        fallbackServerUrl: readConnection().serverUrl,
+        fetcher,
+        getDeviceKey: async () => key,
+      });
+      Object.assign(hostConfig, paired);
+    }
+    const serverService = new T3CodeServerService({
+      fetcher,
+      createSocket: (url) => {
+        socketUrls.push(url);
+        return socket();
+      },
+      getDeviceKey: async () => key,
+      sessionStore: {
+        read: readConnection,
+        replace: async (previous, renewed) => {
+          if (readConnection().accessToken !== previous.accessToken) return false;
+          Object.assign(hostConfig, renewed);
+          return true;
+        },
+      },
+    });
 
     const session = new T3CodeExecutionSession(
       createStubHost(hostConfig),
@@ -314,7 +408,10 @@ describe('T3CodeExecutionSession & History integration', () => {
     );
     expect(events1.at(-1)?.type).toBe('turn_completed');
 
-    // Turn 2: Mid-session switch to OpenCode DeepSeek on the SAME thread
+    // The access token can expire while Obsidian is closed. The pairing is still renewable.
+    if (key) hostConfig.tokenExpiresAt = testDate({ seconds: -1 }).getTime();
+
+    // Turn 2: Mid-session switch to OpenCode DeepSeek on the same thread.
     const run2 = session.execute({
       input: [{ type: 'text', text: 'Second turn' }],
       configuration: {
@@ -328,6 +425,27 @@ describe('T3CodeExecutionSession & History integration', () => {
     const events2 = await collectEvents(run2.events);
 
     expect(session.getSnapshot().providerSessionId).toBe(threadId);
+    expect(renewals).toBe(key ? 1 : 0);
+    expect(hostConfig.accessToken).toBe(key ? 'renewed-token' : 'tok-valid');
+    expect(exchanges.map(form => [
+      form.get('subject_token'), form.get('subject_token_type'), form.get('scope'),
+    ])).toEqual(key ? [
+      [
+        'pair-code', 'urn:t3:params:oauth:token-type:environment-bootstrap',
+        'orchestration:read orchestration:operate filesystem:read filesystem:write',
+      ],
+      ['device-token', 'urn:ietf:params:oauth:token-type:access_token', null],
+    ] : []);
+    const sockets = socketUrls.map(socketUrl => new URL(socketUrl));
+    expect(sockets.length).toBeGreaterThan(0);
+    const ticket = key ? 'proof-bound-ticket' : 'ws-ticket-1';
+    expect(new Set(sockets.map(url => url.searchParams.get('wsTicket')))).toEqual(new Set([ticket]));
+    if (key) {
+      for (const url of sockets) {
+        url.protocol = 'http:';
+        await verifyProof(url.searchParams.get('dpop'), key.publicKey, 'GET', url, ticket);
+      }
+    }
     expect(events2.filter(e => e.type === 'text_delta').map(e => e.text).join('')).toBe(
       'Hello from opencode/deepseek-chat',
     );
@@ -360,6 +478,7 @@ describe('T3CodeExecutionSession & History integration', () => {
     expect(hydrated.messages).toHaveLength(2);
     expect(hydrated.messages?.[0].content).toBe('First question');
     expect(hydrated.messages?.[1].content).toBe('First answer');
+    await serverService.dispose();
   });
 
   it('deletes ephemeral threads (e.g. inline edit) on session dispose', async () => {

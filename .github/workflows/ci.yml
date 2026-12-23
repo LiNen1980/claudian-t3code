@@ -12,7 +12,7 @@ on:
       - 'docs/**'
       - LICENSE
   pull_request:
-    branches: [main]
+    branches: [main, feat/t3code-provider]
     paths-ignore: *documentation-paths
   workflow_call:
 

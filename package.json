@@ -1,6 +1,6 @@
 {
   "name": "claudian",
-  "version": "2.3.46",
+  "version": "2.3.47",
   "description": "Claudian - Claude Code embedded in Obsidian sidebar",
   "main": "main.js",
   "engines": {
@@ -49,7 +49,7 @@
     "@vitest/coverage-v8": "5.0.5",
     "@vitest/eslint-plugin": "^1.6.28",
     "axe-core": "4.12.1",
-    "es-toolkit": "1.53.0",
+    "es-toolkit": "1.53.1",
     "esbuild": "^0.28.1",
     "eslint": "^10.2.0",
     "eslint-plugin-obsidianmd": "^0.4.1",
@@ -66,15 +66,16 @@
     "@codemirror/view": "6.38.6",
     "@lezer/markdown": "1.7.2",
     "@modelcontextprotocol/sdk": "^1.32.1",
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "7.1.2",
     "jsonc-parser": "3.3.1",
-    "ws": "8.21.2",
+    "ws": "8.23.4",
     "yaml": "2.9.0"
   },
   "overrides": {
     "@codemirror/state": "$@codemirror/state",
     "@codemirror/view": "$@codemirror/view",
-    "minimatch": "11.0.3",
-    "moment": "2.31.0"
+    "minimatch": "11.0.10",
+    "moment": "2.31.0",
+    "parse5": "8.1.1"
   }
 }

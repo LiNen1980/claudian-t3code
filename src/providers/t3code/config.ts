@@ -15,6 +15,7 @@ interface PersistedT3CodeProviderSettings {
   accessToken: string;
   autoStartLocalServer: boolean;
   cliPath: string;
+  deviceBound: boolean;
   enabled: boolean;
   environmentHash: string;
   environmentId: string;
@@ -36,6 +37,7 @@ export const DEFAULT_T3CODE_PROVIDER_SETTINGS: Readonly<PersistedT3CodeProviderS
   accessToken: '',
   autoStartLocalServer: true,
   cliPath: '',
+  deviceBound: false,
   enabled: false,
   environmentHash: '',
   environmentId: '',
@@ -149,6 +151,7 @@ export function decodeT3CodeConfig(
       DEFAULT_T3CODE_PROVIDER_SETTINGS.autoStartLocalServer,
     ),
     cliPath: readStoredString(config.cliPath, DEFAULT_T3CODE_PROVIDER_SETTINGS.cliPath),
+    deviceBound: readStoredBoolean(config.deviceBound, false),
     discoveredModels,
     enabled: readStoredBoolean(config.enabled, DEFAULT_T3CODE_PROVIDER_SETTINGS.enabled),
     environmentHash: readStoredString(
@@ -223,6 +226,7 @@ export function updateT3CodeConfig(
     ...current,
     ...updates,
     accessToken: nextAccessToken,
+    deviceBound: readStoredBoolean(updates.deviceBound, current.deviceBound),
     discoveredModels: nextDiscoveredModels,
     environmentId: nextEnvironmentId,
     modelAliases: nextModelAliases,
@@ -238,6 +242,7 @@ export function updateT3CodeConfig(
     accessToken: next.accessToken,
     autoStartLocalServer: next.autoStartLocalServer,
     cliPath: next.cliPath,
+    deviceBound: next.deviceBound,
     discoveredModels: next.discoveredModels,
     enabled: next.enabled,
     environmentHash: next.environmentHash,

@@ -264,6 +264,9 @@ const PROVIDER_DOCUMENT_WRAPPERS = new Set([
   'src/providers/pi/env/PiSettingsReconciler.ts',
   'src/providers/pi/runtime/PiCLIResolver.ts',
   'src/providers/pi/settings.ts',
+  'src/providers/t3code/T3CodeModelPolicy.ts',
+  'src/providers/t3code/env/T3CodeSettingsReconciler.ts',
+  'src/providers/t3code/settings.ts',
 ]);
 
 /**
@@ -275,7 +278,7 @@ function isProviderIntegrationModule(file) {
   return relative === 'index'
     || /^[^/]+\/registration$/.test(relative)
     || /^[^/]+\/ui(?:\/|$)/.test(relative)
-    || /^[^/]+\/app\/[A-Za-z]+WorkspaceServices$/.test(relative)
+    || /^[^/]+\/app\/[A-Za-z][A-Za-z0-9]*WorkspaceServices$/.test(relative)
     || PROVIDER_DOCUMENT_WRAPPERS.has(normalizeRepositoryPath(path.relative(process.cwd(), file)));
 }
 
@@ -514,6 +517,7 @@ test('the settings document boundary detects direct and type-only access', () =>
   ]) assert.deepEqual(inspectSettingsDocumentAccess(file, source), [], source);
   // Document wrappers are integration; the configuration modules they wrap are runtime.
   assert.equal(isProviderIntegrationModule(path.join(providersRoot, 'pi', 'settings.ts')), true);
+  assert.equal(isProviderIntegrationModule(path.join(providersRoot, 't3code', 'app', 'T3CodeWorkspaceServices.ts')), true);
   assert.equal(isProviderIntegrationModule(path.join(providersRoot, 'pi', 'config.ts')), false);
   // A module named like a wrapper is runtime until it is listed.
   for (const unlisted of [

@@ -37,6 +37,10 @@ Copy the prompt below to your AI coding assistant (Cursor, Claude Code, Antigrav
 3. Paste the pairing link into **Pair device** in Claudian settings and click **Pair** — models configured in T3 Code will be discovered automatically.
 4. Select the models you want in the chat model picker. You can switch between any T3-backed providers/models mid-conversation on the same thread.
 
+When the server advertises pairing renewal, pair once with the updated plugin to enable automatic renewal on this device. Existing Bearer pairings continue to work until expiry. Older servers continue to use the one-time pairing flow without renewal.
+
+服务端支持配对续期时，用更新后的插件重新配对一次，即可在本机自动续期。已有 Bearer 会话仍可用至到期。旧版服务端仍可用一次性配对码连接。
+
 ---
 
 ## Upstream Claudian Documentation

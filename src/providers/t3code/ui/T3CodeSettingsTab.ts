@@ -90,7 +90,8 @@ export function createT3CodeSettingsTabRenderer(deps: {
         const current = getT3CodeProviderSettings(settingsBag);
         if (!current.accessToken) {
           statusSetting.setDesc(t('settings.t3code.statusUnpaired'));
-        } else if (current.tokenExpiresAt > 0 && current.tokenExpiresAt <= Date.now() + 5_000) {
+        } else if (!current.deviceBound && current.tokenExpiresAt > 0
+          && current.tokenExpiresAt <= Date.now() + 5_000) {
           statusSetting.setDesc(t('settings.t3code.statusExpired'));
         } else {
           statusSetting.setDesc(t('settings.t3code.statusPaired', { url: current.serverUrl }));
@@ -120,7 +121,16 @@ export function createT3CodeSettingsTabRenderer(deps: {
               void context.plugin.applyProviderRuntimeSettings(
                 ['t3code'],
                 (settings) => {
-                  updateT3CodeProviderSettings(settings, { serverUrl: normalized });
+                  const previous = getT3CodeProviderSettings(settings);
+                  if (previous.serverUrl !== normalized) {
+                    updateT3CodeProviderSettings(settings, {
+                      serverUrl: normalized,
+                      accessToken: '',
+                      tokenExpiresAt: 0,
+                      environmentId: '',
+                      deviceBound: false,
+                    });
+                  }
                 },
                 () => deps.serverService.clearCaches(),
               ).then(() => {
@@ -182,6 +192,7 @@ export function createT3CodeSettingsTabRenderer(deps: {
                       accessToken: paired.accessToken,
                       tokenExpiresAt: paired.tokenExpiresAt,
                       environmentId: paired.environmentId,
+                      deviceBound: paired.deviceBound === true,
                     });
                   },
                   () => deps.serverService.clearCaches(),

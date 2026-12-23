@@ -77,6 +77,7 @@ export interface T3EnvironmentDescriptor {
   environmentId: string;
   label: string;
   orchestrationProtocolVersion: number;
+  accessTokenRenewal?: boolean;
 }
 
 export interface T3WireProject {
@@ -255,4 +256,5 @@ export interface T3CodeConnectionConfig {
   accessToken: string;
   tokenExpiresAt: number;
   environmentId: string;
+  deviceBound?: boolean;
 }
