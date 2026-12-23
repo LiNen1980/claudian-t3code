@@ -1,9 +1,12 @@
 import type { T3CodeConnectionConfig, T3EnvironmentDescriptor } from '../types';
+import { createT3DpopProof, loadT3DeviceKey } from './T3CodeDpop';
 
 export const T3_PROTOCOL_VERSION = 2;
 export const T3_PROTOCOL_HEADER = 'x-t3-orchestration-protocol';
 export const T3_PAIRING_SCOPES = 'orchestration:read orchestration:operate filesystem:read filesystem:write';
 export const T3_TOKEN_EXPIRY_BUFFER_MS = 5_000;
+const ACCESS_TOKEN_TYPE = 'urn:ietf:params:oauth:token-type:access_token';
+const BOOTSTRAP_TOKEN_TYPE = 'urn:t3:params:oauth:token-type:environment-bootstrap';
 
 export type T3FetchLike = typeof fetch;
 
@@ -133,7 +136,8 @@ export function assertValidT3Connection(config: T3CodeConnectionConfig): void {
       'T3 Code is not paired yet. Paste a pairing link from T3 Code Settings -> Connections in Claudian settings.',
     );
   }
-  if (config.tokenExpiresAt > 0 && config.tokenExpiresAt <= Date.now() + T3_TOKEN_EXPIRY_BUFFER_MS) {
+  if (!config.deviceBound && config.tokenExpiresAt > 0
+    && config.tokenExpiresAt <= Date.now() + T3_TOKEN_EXPIRY_BUFFER_MS) {
     throw new T3CodeAuthError(
       'T3 Code pairing session has expired. Paste a fresh pairing link in Claudian settings.',
     );
@@ -158,6 +162,7 @@ export async function fetchT3Json(
       ...init,
       credentials: 'omit',
       cache: 'no-store',
+      redirect: 'error',
     });
   } catch (error) {
     if (init.signal?.aborted) {
@@ -217,23 +222,96 @@ export async function fetchT3EnvironmentDescriptor(
     environmentId: raw.environmentId,
     label: raw.label,
     orchestrationProtocolVersion: raw.orchestrationProtocolVersion,
+    accessTokenRenewal: isRecord(raw.capabilities) && raw.capabilities.accessTokenRenewal === true,
   };
 }
 
-export interface T3PairingResult {
-  accessToken: string;
-  environmentId: string;
+export interface T3PairingResult extends T3CodeConnectionConfig {
   label: string;
-  serverUrl: string;
-  tokenExpiresAt: number;
+}
+
+export type T3DeviceKeyLoader = (create: boolean) => Promise<CryptoKeyPair | undefined>;
+
+export async function requireT3DeviceKey(
+  create: boolean,
+  loadKey: T3DeviceKeyLoader = loadT3DeviceKey,
+): Promise<CryptoKeyPair> {
+  try {
+    const key = await loadKey(create);
+    if (key) return key;
+  } catch {
+    throw new T3CodeAuthError('Could not access the local T3 Code device key. Check Obsidian local storage and pair again.');
+  }
+  throw new T3CodeAuthError('The local T3 Code device key is unavailable. Pair this device again.');
+}
+
+interface T3TokenRequestOptions {
+  fetcher?: T3FetchLike;
+  signal?: AbortSignal;
+}
+
+async function exchangeT3Token(
+  serverUrl: string,
+  credential: string,
+  subjectType: typeof ACCESS_TOKEN_TYPE | typeof BOOTSTRAP_TOKEN_TYPE,
+  key: CryptoKeyPair | undefined,
+  options?: T3TokenRequestOptions,
+): Promise<Pick<T3CodeConnectionConfig, 'accessToken' | 'tokenExpiresAt'>> {
+  const url = `${normalizeT3ServerOrigin(serverUrl)}/oauth/token`;
+  const body = new URLSearchParams({
+    grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+    subject_token: credential,
+    subject_token_type: subjectType,
+    requested_token_type: ACCESS_TOKEN_TYPE,
+    ...(subjectType === BOOTSTRAP_TOKEN_TYPE ? {
+      scope: T3_PAIRING_SCOPES,
+      client_label: 'Claudian (Obsidian)',
+    } : {}),
+  }).toString();
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded' };
+  if (key) {
+    // The access token is the subject of this exchange, not an Authorization header.
+    headers.DPoP = await createT3DpopProof(key, 'POST', url);
+  }
+
+  const requestedAt = Date.now();
+  const raw = await fetchT3Json(url, {
+    method: 'POST',
+    headers,
+    body,
+    signal: options?.signal,
+  }, options?.fetcher);
+  if (
+    !isRecord(raw)
+    || raw.token_type !== (key ? 'DPoP' : 'Bearer')
+    || typeof raw.access_token !== 'string'
+    || !raw.access_token
+    || typeof raw.expires_in !== 'number'
+    || !Number.isFinite(raw.expires_in)
+    || raw.expires_in <= 0
+  ) {
+    throw new T3CodeAuthError('T3 Code returned an unsupported access token response.');
+  }
+  return {
+    accessToken: raw.access_token,
+    tokenExpiresAt: requestedAt + raw.expires_in * 1000,
+  };
+}
+
+export function renewT3AccessToken(
+  config: T3CodeConnectionConfig,
+  key: CryptoKeyPair,
+  options?: T3TokenRequestOptions,
+): Promise<Pick<T3CodeConnectionConfig, 'accessToken' | 'tokenExpiresAt'>> {
+  return exchangeT3Token(config.serverUrl, config.accessToken, ACCESS_TOKEN_TYPE, key, options);
 }
 
 export async function exchangeT3PairingCode(
   rawInput: string,
-  options?: {
+  options?: T3TokenRequestOptions & {
     fallbackServerUrl?: string;
-    fetcher?: T3FetchLike;
-    signal?: AbortSignal;
+    getDeviceKey?: T3DeviceKeyLoader;
   },
 ): Promise<T3PairingResult> {
   const { serverUrl, pairingCode } = parseT3PairingInput(rawInput, options?.fallbackServerUrl);
@@ -241,48 +319,16 @@ export async function exchangeT3PairingCode(
     throw new T3CodeAuthError('Paste a one-time pairing link or pairing code from T3 Code Settings -> Connections.');
   }
 
-  const descriptor = await fetchT3EnvironmentDescriptor(serverUrl, {
-    fetcher: options?.fetcher,
-    signal: options?.signal,
-  });
-
-  const body = new URLSearchParams({
-    grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
-    subject_token: pairingCode,
-    subject_token_type: 'urn:t3:params:oauth:token-type:environment-bootstrap',
-    requested_token_type: 'urn:ietf:params:oauth:token-type:access_token',
-    scope: T3_PAIRING_SCOPES,
-    client_label: 'Claudian (Obsidian)',
-  }).toString();
-
-  const rawToken = await fetchT3Json(
-    `${serverUrl}/oauth/token`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body,
-      signal: options?.signal,
-    },
-    options?.fetcher,
-  );
-
-  if (
-    !isRecord(rawToken)
-    || rawToken.token_type !== 'Bearer'
-    || typeof rawToken.access_token !== 'string'
-    || !rawToken.access_token
-    || typeof rawToken.expires_in !== 'number'
-    || !Number.isFinite(rawToken.expires_in)
-    || rawToken.expires_in <= 0
-  ) {
-    throw new T3CodeAuthError('T3 Code returned an unsupported pairing token response.');
-  }
-
+  const descriptor = await fetchT3EnvironmentDescriptor(serverUrl, options);
+  const key = descriptor.accessTokenRenewal
+    ? await requireT3DeviceKey(true, options?.getDeviceKey)
+    : undefined;
+  const token = await exchangeT3Token(serverUrl, pairingCode, BOOTSTRAP_TOKEN_TYPE, key, options);
   return {
-    accessToken: rawToken.access_token,
+    ...token,
     environmentId: descriptor.environmentId,
     label: descriptor.label,
     serverUrl,
-    tokenExpiresAt: Date.now() + rawToken.expires_in * 1000,
+    deviceBound: Boolean(key),
   };
 }

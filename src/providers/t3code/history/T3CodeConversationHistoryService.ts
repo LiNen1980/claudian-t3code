@@ -40,7 +40,7 @@ function getConnectionFromContext(
   if (!pathContext?.config) return null;
   const conn = getT3CodeConnectionFromConfig(pathContext.config);
   if (!conn.accessToken || !conn.serverUrl) return null;
-  if (conn.tokenExpiresAt > 0 && conn.tokenExpiresAt <= Date.now() + 5_000) return null;
+  if (!conn.deviceBound && conn.tokenExpiresAt > 0 && conn.tokenExpiresAt <= Date.now() + 5_000) return null;
   return conn;
 }
 

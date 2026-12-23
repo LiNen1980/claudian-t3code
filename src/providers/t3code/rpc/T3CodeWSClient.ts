@@ -68,12 +68,13 @@ function cancelTimeout(handle: TimerHandle): void {
   nodeClearTimeout(handle as ReturnType<typeof nodeSetTimeout>);
 }
 
-export function buildT3WebSocketUrl(serverUrl: string, wsTicket: string): string {
+export function buildT3WebSocketUrl(serverUrl: string, wsTicket: string, proof?: string): string {
   const origin = normalizeT3ServerOrigin(serverUrl);
   const wsOrigin = origin.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
   const params = new URLSearchParams({
     wsTicket,
     orchestrationProtocol: String(T3_PROTOCOL_VERSION),
+    ...(proof ? { dpop: proof } : {}),
   });
   return `${wsOrigin}/ws?${params.toString()}`;
 }
@@ -179,8 +180,8 @@ export class T3CodeWSClient {
   ): Promise<T> {
     const signal = options?.signal;
     const timeoutMs = options?.timeoutMs ?? DEFAULT_UNARY_TIMEOUT_MS;
-    const ticket = await this.httpClient.createWebSocketTicket(config, signal);
-    const wsUrl = buildT3WebSocketUrl(config.serverUrl, ticket);
+    const { ticket, proof } = await this.httpClient.createWebSocketCredentials(config, signal);
+    const wsUrl = buildT3WebSocketUrl(config.serverUrl, ticket, proof);
 
     return new Promise<T>((resolve, reject) => {
       if (signal?.aborted) {
@@ -314,8 +315,8 @@ export class T3CodeWSClient {
     options?: { signal?: AbortSignal },
   ): Promise<T3StreamSubscription> {
     const signal = options?.signal;
-    const ticket = await this.httpClient.createWebSocketTicket(config, signal);
-    const wsUrl = buildT3WebSocketUrl(config.serverUrl, ticket);
+    const { ticket, proof } = await this.httpClient.createWebSocketCredentials(config, signal);
+    const wsUrl = buildT3WebSocketUrl(config.serverUrl, ticket, proof);
 
     return new Promise<T3StreamSubscription>((resolveOpen, rejectOpen) => {
       if (signal?.aborted) {

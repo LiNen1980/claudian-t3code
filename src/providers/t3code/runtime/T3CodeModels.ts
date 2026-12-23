@@ -17,6 +17,7 @@ export function getT3CodeConnectionFromConfig(
     accessToken: decoded.accessToken,
     tokenExpiresAt: decoded.tokenExpiresAt,
     environmentId: decoded.environmentId,
+    deviceBound: decoded.deviceBound,
   };
 }
 

@@ -5,40 +5,62 @@ import type {
   T3WireSnapshot,
 } from '../types';
 import {
-  assertValidT3Connection,
   buildT3AuthHeaders,
   fetchT3Json,
   getDefaultT3Fetcher,
   normalizeT3ServerOrigin,
+  T3CodeAuthError,
   T3CodeConnectionError,
   T3CodeHTTPError,
   type T3FetchLike,
 } from './T3CodeAuth';
+import { createT3DpopProof } from './T3CodeDpop';
+import { type T3AuthorizedConnection,T3CodeSessionAuthorization } from './T3CodeSessionAuthorization';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 export class T3CodeHTTPClient {
-  private readonly fetcher: T3FetchLike;
+  constructor(
+    private readonly fetcher: T3FetchLike = getDefaultT3Fetcher(),
+    private readonly authorization = new T3CodeSessionAuthorization({ fetcher }),
+  ) {}
 
-  constructor(fetcher: T3FetchLike = getDefaultT3Fetcher()) {
-    this.fetcher = fetcher;
+  private async requestAuthorized(
+    connection: T3AuthorizedConnection,
+    path: string,
+    method: 'GET' | 'POST',
+    body?: string,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    const { config, key } = connection;
+    const url = `${normalizeT3ServerOrigin(config.serverUrl)}${path}`;
+    const headers = buildT3AuthHeaders(config.accessToken, method === 'POST');
+    if (key) {
+      headers.Authorization = `DPoP ${config.accessToken}`;
+      headers.DPoP = await createT3DpopProof(key, method, url, config.accessToken);
+    }
+    return fetchT3Json(url, { method, headers, body, signal }, this.fetcher);
+  }
+
+  private async request(
+    config: T3CodeConnectionConfig,
+    path: string,
+    method: 'GET' | 'POST',
+    body?: string,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    const connection = await this.authorization.prepare(config, signal);
+    return this.requestAuthorized(connection, path, method, body, signal);
   }
 
   async verifySession(config: T3CodeConnectionConfig, signal?: AbortSignal): Promise<void> {
-    assertValidT3Connection(config);
-    const origin = normalizeT3ServerOrigin(config.serverUrl);
     try {
-      await fetchT3Json(
-        `${origin}/api/auth/session`,
-        {
-          method: 'GET',
-          headers: buildT3AuthHeaders(config.accessToken, false),
-          signal,
-        },
-        this.fetcher,
-      );
+      const result = await this.request(config, '/api/auth/session', 'GET', undefined, signal);
+      if (isRecord(result) && result.authenticated === false) {
+        throw new T3CodeAuthError('T3 Code access denied or expired. Create a fresh pairing link in T3 Code and pair again.');
+      }
     } catch (error) {
       if (error instanceof T3CodeHTTPError && error.status === 404) {
         await this.getShell(config, signal);
@@ -49,17 +71,7 @@ export class T3CodeHTTPClient {
   }
 
   async getShell(config: T3CodeConnectionConfig, signal?: AbortSignal): Promise<T3WireShell> {
-    assertValidT3Connection(config);
-    const origin = normalizeT3ServerOrigin(config.serverUrl);
-    const raw = await fetchT3Json(
-      `${origin}/api/orchestration/shell`,
-      {
-        method: 'GET',
-        headers: buildT3AuthHeaders(config.accessToken, false),
-        signal,
-      },
-      this.fetcher,
-    );
+    const raw = await this.request(config, '/api/orchestration/shell', 'GET', undefined, signal);
     if (!isRecord(raw) || !Array.isArray(raw.projects) || !Array.isArray(raw.threads)) {
       throw new T3CodeConnectionError('T3 Code returned an invalid orchestration shell payload.');
     }
@@ -77,47 +89,40 @@ export class T3CodeHTTPClient {
     },
     signal?: AbortSignal,
   ): Promise<void> {
-    assertValidT3Connection(config);
-    const origin = normalizeT3ServerOrigin(config.serverUrl);
-    await fetchT3Json(
-      `${origin}/api/projects/mutate`,
-      {
-        method: 'POST',
-        headers: buildT3AuthHeaders(config.accessToken, true),
-        body: JSON.stringify({
-          type: 'project.create',
-          commandId: params.commandId,
-          projectId: params.projectId,
-          title: params.title,
-          workspaceRoot: params.workspaceRoot,
-          createdAt: params.createdAt ?? new Date().toISOString(),
-        }),
-        signal,
-      },
-      this.fetcher,
-    );
+    await this.request(config, '/api/projects/mutate', 'POST', JSON.stringify({
+      type: 'project.create',
+      commandId: params.commandId,
+      projectId: params.projectId,
+      title: params.title,
+      workspaceRoot: params.workspaceRoot,
+      createdAt: params.createdAt ?? new Date().toISOString(),
+    }), signal);
   }
 
-  async createWebSocketTicket(
+  async createWebSocketCredentials(
     config: T3CodeConnectionConfig,
     signal?: AbortSignal,
-  ): Promise<string> {
-    assertValidT3Connection(config);
-    const origin = normalizeT3ServerOrigin(config.serverUrl);
-    const raw = await fetchT3Json(
-      `${origin}/api/auth/websocket-ticket`,
-      {
-        method: 'POST',
-        headers: buildT3AuthHeaders(config.accessToken, true),
-        body: JSON.stringify({}),
-        signal,
-      },
-      this.fetcher,
-    );
+  ): Promise<{ ticket: string; proof?: string }> {
+    const connection = await this.authorization.prepare(config, signal);
+    const ticketPath = '/api/auth/websocket-ticket';
+    const requestTicket = (path: string) => this.requestAuthorized(connection, path, 'POST', '{}', signal);
+    let raw: unknown;
+    try {
+      raw = await requestTicket(connection.key ? `${ticketPath}/rpc` : ticketPath);
+    } catch (error) {
+      if (!connection.key || !(error instanceof T3CodeHTTPError) || error.status !== 404) {
+        throw error;
+      }
+      raw = await requestTicket(ticketPath);
+    }
     if (!isRecord(raw) || typeof raw.ticket !== 'string' || !raw.ticket) {
       throw new T3CodeConnectionError('T3 Code did not return a valid WebSocket ticket.');
     }
-    return raw.ticket;
+    const { ticket } = raw;
+    const proof = connection.key
+      ? await createT3DpopProof(connection.key, 'GET', `${normalizeT3ServerOrigin(config.serverUrl)}/ws`, ticket)
+      : undefined;
+    return { ticket, proof };
   }
 
   async getThreadBounded(
@@ -125,18 +130,8 @@ export class T3CodeHTTPClient {
     threadId: string,
     signal?: AbortSignal,
   ): Promise<T3WireSnapshot> {
-    assertValidT3Connection(config);
-    const origin = normalizeT3ServerOrigin(config.serverUrl);
-    const encodedId = encodeURIComponent(threadId);
-    const raw = await fetchT3Json(
-      `${origin}/api/orchestration/threads/${encodedId}/bounded?compactTurnItems=1`,
-      {
-        method: 'GET',
-        headers: buildT3AuthHeaders(config.accessToken, false),
-        signal,
-      },
-      this.fetcher,
-    );
+    const path = `/api/orchestration/threads/${encodeURIComponent(threadId)}/bounded?compactTurnItems=1`;
+    const raw = await this.request(config, path, 'GET', undefined, signal);
     if (!isRecord(raw) || !isRecord(raw.projection) || !isRecord(raw.projection.thread)) {
       throw new T3CodeConnectionError('T3 Code returned an invalid thread snapshot.');
     }
@@ -149,19 +144,8 @@ export class T3CodeHTTPClient {
     cursor: string,
     signal?: AbortSignal,
   ): Promise<T3WireHistory> {
-    assertValidT3Connection(config);
-    const origin = normalizeT3ServerOrigin(config.serverUrl);
-    const encodedId = encodeURIComponent(threadId);
-    const encodedCursor = encodeURIComponent(cursor);
-    const raw = await fetchT3Json(
-      `${origin}/api/orchestration/threads/${encodedId}/history?cursor=${encodedCursor}`,
-      {
-        method: 'GET',
-        headers: buildT3AuthHeaders(config.accessToken, false),
-        signal,
-      },
-      this.fetcher,
-    );
+    const path = `/api/orchestration/threads/${encodeURIComponent(threadId)}/history?cursor=${encodeURIComponent(cursor)}`;
+    const raw = await this.request(config, path, 'GET', undefined, signal);
     if (!isRecord(raw) || !Array.isArray(raw.items)) {
       throw new T3CodeConnectionError('T3 Code returned an invalid thread history page.');
     }

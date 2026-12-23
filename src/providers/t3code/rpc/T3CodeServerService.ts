@@ -1,3 +1,5 @@
+import { platform } from 'node:process';
+
 import * as path from 'path';
 
 import type {
@@ -11,6 +13,7 @@ import type {
 import {
   assertValidT3Connection,
   normalizeT3ServerOrigin,
+  type T3DeviceKeyLoader,
   type T3FetchLike,
 } from './T3CodeAuth';
 import { T3CodeHTTPClient } from './T3CodeHTTPClient';
@@ -22,6 +25,7 @@ import {
   parseT3ServerModelCatalog,
   type T3CodeNativeModelCatalogResult,
 } from './T3CodeNativeModelCatalog';
+import { T3CodeSessionAuthorization, type T3CodeSessionStore } from './T3CodeSessionAuthorization';
 import {
   T3CodeWSClient,
   type T3StreamSubscription,
@@ -31,19 +35,22 @@ import {
 function normalizeWorkspacePath(workspacePath: string): string {
   const resolved = path.resolve(workspacePath);
   const trimmed = resolved.replace(/[\\/]+$/, '');
-  return process.platform === 'win32' ? trimmed.toLowerCase() : trimmed;
+  return platform === 'win32' ? trimmed.toLowerCase() : trimmed;
 }
 
 export interface T3CodeServerServiceDeps {
   fetcher?: T3FetchLike;
   createSocket?: T3WebSocketFactory;
   launchLocalApp?: () => boolean;
+  sessionStore?: T3CodeSessionStore;
+  getDeviceKey?: T3DeviceKeyLoader;
 }
 
 export class T3CodeServerService {
   readonly httpClient: T3CodeHTTPClient;
   readonly wsClient: T3CodeWSClient;
   private readonly fetcher?: T3FetchLike;
+  private readonly authorization: T3CodeSessionAuthorization;
   private readonly launchLocalApp?: () => boolean;
   private readonly projectIdCache = new Map<string, string>();
   private readonly projectInFlight = new Map<string, Promise<string>>();
@@ -52,7 +59,12 @@ export class T3CodeServerService {
   constructor(deps: T3CodeServerServiceDeps = {}) {
     this.fetcher = deps.fetcher;
     this.launchLocalApp = deps.launchLocalApp;
-    this.httpClient = new T3CodeHTTPClient(deps.fetcher);
+    this.authorization = new T3CodeSessionAuthorization({
+      fetcher: deps.fetcher,
+      getDeviceKey: deps.getDeviceKey,
+      sessionStore: deps.sessionStore,
+    });
+    this.httpClient = new T3CodeHTTPClient(deps.fetcher, this.authorization);
     this.wsClient = new T3CodeWSClient(this.httpClient, deps.createSocket);
   }
 
@@ -79,6 +91,10 @@ export class T3CodeServerService {
 
     this.localStartInFlight.set(origin, work);
     return work;
+  }
+
+  renewInBackground(config: T3CodeConnectionConfig): Promise<void> {
+    return this.authorization.renewInBackground(config);
   }
 
   async verifyConnection(config: T3CodeConnectionConfig, signal?: AbortSignal): Promise<void> {
@@ -284,6 +300,7 @@ export class T3CodeServerService {
   }
 
   async dispose(): Promise<void> {
+    this.authorization.dispose();
     this.projectIdCache.clear();
     this.projectInFlight.clear();
   }
